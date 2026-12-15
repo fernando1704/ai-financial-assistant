@@ -1,0 +1,15 @@
+# Virtual environment (recreate with "uv sync")
+.venv/
+
+# Python and tooling caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local configuration and secrets (see .env.example)
+.env
+
+# Editor
+.vscode/
