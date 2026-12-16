@@ -113,3 +113,46 @@ async def ask_rag(
     response = await llm_client.generate(prompt=prompt, system=system_rag)
 
     return AskResponse(answer=response)
+
+
+@app.post("/ask/rag/stream")
+async def ask_rag_stream(
+    body: AskRequest,
+    llm_client: Annotated[LLMClient, Depends(get_llm_client)],
+    embedding_client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    document_repository: Annotated[
+        DocumentRepository, Depends(get_document_repository)
+    ],
+) -> StreamingResponse:
+
+    embedding = await embedding_client.embed([body.question])
+    documents = await document_repository.search(
+        embedding=str(embedding[0]), limit=body.top_k
+    )
+
+    system_rag = (
+        "You are a helpful assistant for questions about finance. "
+        "Answer concisely based on the provided context only."
+        " If you don't know just answer don't know."
+    )
+
+    context = "\n".join(d["content"] for d in documents)
+
+    prompt = f"Context:\n{context}\n\nQuestion:\n{body.question}"
+
+    chunks = llm_client.stream(prompt=prompt, system=system_rag)
+    try:
+        first_chunk = await anext(chunks)
+    except StopAsyncIteration:
+        return StreamingResponse(content="[empty response]", media_type="text/plain")
+
+    async def body():
+        yield first_chunk
+        try:
+            async for chunk in chunks:
+                yield chunk
+        except LLMError as e:
+            logger.warning("Error in stream response %s", e)
+            yield "LLM error"
+
+    return StreamingResponse(content=body(), media_type="text/plain")
