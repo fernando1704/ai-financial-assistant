@@ -1,17 +1,36 @@
 import logging
+from contextlib import asynccontextmanager
 from typing import Annotated
 
+import asyncpg
 import httpx
 from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
 from ai_financial_assistant.config import Settings, get_settings
-from ai_financial_assistant.dependencies import get_llm_client
+from ai_financial_assistant.dependencies import (
+    get_document_repository,
+    get_embedding_client,
+    get_llm_client,
+)
+from ai_financial_assistant.embeddings import EmbeddingClient
 from ai_financial_assistant.errors import LLMError
 from ai_financial_assistant.llm import LLMClient
+from ai_financial_assistant.repository import DocumentRepository
 from ai_financial_assistant.schemas import AskRequest, AskResponse, HealthResponse
 
-app = FastAPI(title="AI Financial Assistant")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    pool = await asyncpg.create_pool(settings.database_url)
+    app.state.pool = pool
+    yield
+
+    await pool.close()
+
+
+app = FastAPI(title="AI Financial Assistant", lifespan=lifespan)
 
 SYSTEM_PROMPT = (
     "You are a helpful assistant for questions about finance. Answer concisely."
@@ -65,3 +84,32 @@ async def chat_stream(
             yield "\n[response interrupted]"
 
     return StreamingResponse(content=body(), media_type="text/plain")
+
+
+@app.post("/ask/rag")
+async def ask_rag(
+    body: AskRequest,
+    llm_client: Annotated[LLMClient, Depends(get_llm_client)],
+    embedding_client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    document_repository: Annotated[
+        DocumentRepository, Depends(get_document_repository)
+    ],
+) -> AskResponse:
+    embedding = await embedding_client.embed([body.question])
+    documents = await document_repository.search(
+        embedding=str(embedding[0]), limit=body.top_k
+    )
+
+    system_rag = (
+        "You are a helpful assistant for questions about finance. "
+        "Answer concisely based on the provided context only."
+        " If you don't know just answer don't know."
+    )
+
+    context = "\n".join(d["content"] for d in documents)
+
+    prompt = f"Context:\n{context}\n\nQuestion: {body.question}"
+
+    response = await llm_client.generate(prompt=prompt, system=system_rag)
+
+    return AskResponse(answer=response)

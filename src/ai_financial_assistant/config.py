@@ -13,6 +13,10 @@ class Settings(BaseSettings):
 
     ollama_embed_model: str = "nomic-embed-text"
 
+    database_url: str = (
+        "postgresql://assistant:assistant@localhost:5432/ai_financial_assistant"
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:
