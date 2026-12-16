@@ -11,10 +11,6 @@ class Settings(BaseSettings):
     ollama_timeout: float = 60.0
     ollama_temperature: float = 0.3
 
-    database_url: str = (
-        "postgresql://assistant:assistant@localhost:5432/ai_financial_assistant"
-    )
-
     ollama_embed_model: str = "nomic-embed-text"
 
 
