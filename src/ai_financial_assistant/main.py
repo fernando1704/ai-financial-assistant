@@ -17,6 +17,7 @@ from ai_financial_assistant.dependencies import (
 )
 from ai_financial_assistant.embeddings import EmbeddingClient
 from ai_financial_assistant.errors import LLMError
+from ai_financial_assistant.guardrails import check_input, check_output
 from ai_financial_assistant.handlers import register_exception_handlers
 from ai_financial_assistant.llm import LLMClient
 from ai_financial_assistant.middleware import logging_middleware
@@ -106,6 +107,11 @@ async def ask_rag(
         DocumentRepository, Depends(get_document_repository)
     ],
 ) -> AskResponse:
+
+    input_guardrail = check_input(question=body.question)
+    if input_guardrail:
+        return AskResponse(answer=input_guardrail)
+
     embedding = await embedding_client.embed([body.question])
     documents = await document_repository.search(
         embedding=str(embedding[0]), limit=body.top_k
@@ -123,7 +129,7 @@ async def ask_rag(
 
     response = await llm_client.generate(prompt=prompt, system=system_rag)
 
-    return AskResponse(answer=response)
+    return AskResponse(answer=check_output(response=response))
 
 
 @app.post("/ask/rag/stream")
@@ -179,6 +185,10 @@ async def ask_agent(
     ],
 ) -> AskResponse:
 
+    input_guardrail = check_input(question=body.question)
+    if input_guardrail:
+        return AskResponse(answer=input_guardrail)
+
     response = await run_agent(
         prompt=body.question,
         llm_client=llm_client,
@@ -186,4 +196,4 @@ async def ask_agent(
         repository=document_repository,
     )
 
-    return AskResponse(answer=response)
+    return AskResponse(answer=check_output(response=response))
