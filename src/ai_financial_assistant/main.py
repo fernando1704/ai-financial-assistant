@@ -5,7 +5,8 @@ from typing import Annotated
 import asyncpg
 import httpx
 from fastapi import Depends, FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
+from prometheus_client import generate_latest
 
 from ai_financial_assistant.agent import run_agent
 from ai_financial_assistant.config import Settings, get_settings
@@ -16,7 +17,9 @@ from ai_financial_assistant.dependencies import (
 )
 from ai_financial_assistant.embeddings import EmbeddingClient
 from ai_financial_assistant.errors import LLMError
+from ai_financial_assistant.handlers import register_exception_handlers
 from ai_financial_assistant.llm import LLMClient
+from ai_financial_assistant.middleware import logging_middleware
 from ai_financial_assistant.repository import DocumentRepository
 from ai_financial_assistant.schemas import AskRequest, AskResponse, HealthResponse
 
@@ -32,6 +35,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Financial Assistant", lifespan=lifespan)
+register_exception_handlers(app)
+app.middleware("http")(logging_middleware)
 
 SYSTEM_PROMPT = (
     "You are a helpful assistant for questions about finance. Answer concisely."
@@ -39,6 +44,11 @@ SYSTEM_PROMPT = (
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type="text/plain")
 
 
 @app.get("/health")
