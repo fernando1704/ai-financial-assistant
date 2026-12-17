@@ -67,37 +67,6 @@ async def health(
         return HealthResponse(status="degraded")
 
 
-@app.post("/chat")
-async def chat(
-    body: AskRequest, llm_client: Annotated[LLMClient, Depends(get_llm_client)]
-) -> AskResponse:
-    response = await llm_client.generate(prompt=body.question, system=SYSTEM_PROMPT)
-    return AskResponse(answer=response)
-
-
-@app.post("/chat/stream")
-async def chat_stream(
-    body: AskRequest, llm_client: Annotated[LLMClient, Depends(get_llm_client)]
-) -> StreamingResponse:
-    chunks = llm_client.stream(prompt=body.question, system=SYSTEM_PROMPT)
-
-    try:
-        first_chunk = await anext(chunks)
-    except StopAsyncIteration:
-        return StreamingResponse(content="[empty response]", media_type="text/plain")
-
-    async def body():
-        yield first_chunk
-        try:
-            async for chunk in chunks:
-                yield chunk
-        except LLMError as e:
-            logger.warning("Error while reading chunks %s", e)
-            yield "\n[response interrupted]"
-
-    return StreamingResponse(content=body(), media_type="text/plain")
-
-
 @app.post("/ask/rag")
 async def ask_rag(
     body: AskRequest,
@@ -142,6 +111,10 @@ async def ask_rag_stream(
     ],
 ) -> StreamingResponse:
 
+    input_guardrail = check_input(question=body.question)
+    if input_guardrail:
+        return StreamingResponse(content=input_guardrail, media_type="text/plain")
+
     embedding = await embedding_client.embed([body.question])
     documents = await document_repository.search(
         embedding=str(embedding[0]), limit=body.top_k
@@ -172,6 +145,8 @@ async def ask_rag_stream(
             logger.warning("Error in stream response %s", e)
             yield "LLM error"
 
+    # Output guardrails are not applied to streaming responses.
+    # Input validation and system prompt constraints are the primary safeguards here.
     return StreamingResponse(content=body(), media_type="text/plain")
 
 
