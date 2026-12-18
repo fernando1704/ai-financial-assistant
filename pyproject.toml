@@ -13,6 +13,7 @@ dependencies = [
     "httpx>=0.29.0",
     "prometheus-client>=0.26.0",
     "pydantic-settings>=2.16.4",
+    "pymupdf>=2.3",
 ]
 
 [build-system]

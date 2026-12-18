@@ -1,22 +1,22 @@
 [
   {
     "question": "What is Tesouro Direto?",
-    "expected_keywords": ["government", "fixed-income", "Selic", "IPCA"]
+    "expected_keywords": ["government", "fixed-income", "Selic", "IPCA", "governo", "renda fixa"]
   },
   {
     "question": "What is the difference between CDB and LCI?",
-    "expected_keywords": ["bank", "FGC", "tax"]
+    "expected_keywords": ["bank", "FGC", "tax", "banco", "imposto"]
   },
   {
     "question": "How does diversification reduce risk?",
-    "expected_keywords": ["asset", "risk", "fixed income", "variable"]
+    "expected_keywords": ["asset", "risk", "fixed income", "variable", "risco", "renda fixa", "variável"]
   },
   {
     "question": "What is an emergency fund and where should I keep it?",
-    "expected_keywords": ["months", "expenses", "liquid", "Selic"]
+    "expected_keywords": ["months", "expenses", "liquid", "Selic", "mês", "despesas", "liquidez"]
   },
   {
     "question": "What are ETFs and why are they good for beginners?",
-    "expected_keywords": ["index", "diversification", "exchange", "low cost"]
+    "expected_keywords": ["index", "diversification", "exchange", "low cost", "índice", "diversificação", "baixo custo", "troca"]
   }
 ]
