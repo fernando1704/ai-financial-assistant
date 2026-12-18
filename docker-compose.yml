@@ -9,5 +9,13 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgresql://assistant:assistant@db:5432/ai_financial_assistant
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
 volumes:
   pgdata:
