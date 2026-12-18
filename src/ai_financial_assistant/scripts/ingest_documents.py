@@ -48,7 +48,7 @@ async def embed(texts: list[str]) -> list[list[float]]:
 async def insert_database(contents: list[str], embeddings: list[str], source: str):
     conn = await asyncpg.connect(CONFIG["database_url"])
 
-    for content, embedding in zip(contents, embeddings):
+    for content, embedding in zip(contents, embeddings, strict=False):
         await conn.execute(
             "INSERT INTO documents (content, embedding, source) VALUES ($1, $2, $3)",
             content,
