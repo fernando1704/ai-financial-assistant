@@ -29,7 +29,7 @@ INVALID_TEXTS = {
 def check_input(question: str) -> str | None:
 
     for invalid in INVALID_TEXTS["input"]:
-        if invalid in question.lower():
+        if invalid.lower() in question.lower():
             return f"Not allowed content in input: {invalid!r}"
 
 
