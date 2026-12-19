@@ -8,11 +8,13 @@ class AskRequest(BaseModel):
 
     question: str = Field(min_length=3, max_length=500)
     top_k: int = Field(default=3, ge=1, le=10)
+    session_id: str | None = None
 
 
 class AskResponse(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     answer: str
+    session_id: str | None = None
 
 
 class HealthResponse(BaseModel):

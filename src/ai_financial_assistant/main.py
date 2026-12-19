@@ -1,4 +1,5 @@
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -20,6 +21,7 @@ from ai_financial_assistant.errors import LLMError
 from ai_financial_assistant.guardrails import check_input, check_output
 from ai_financial_assistant.handlers import register_exception_handlers
 from ai_financial_assistant.llm import LLMClient
+from ai_financial_assistant.memory import generate_history, insert_message
 from ai_financial_assistant.middleware import logging_middleware
 from ai_financial_assistant.repository import DocumentRepository
 from ai_financial_assistant.schemas import AskRequest, AskResponse, HealthResponse
@@ -45,6 +47,8 @@ SYSTEM_PROMPT = (
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+memory: dict[str, list[dict]] = {}
 
 
 @app.get("/metrics")
@@ -81,6 +85,11 @@ async def ask_rag(
     if input_guardrail:
         return AskResponse(answer=input_guardrail)
 
+    session_id = body.session_id or secrets.token_urlsafe(16)
+
+    if session_id not in memory:
+        memory[session_id] = []
+
     embedding = await embedding_client.embed([body.question])
     documents = await document_repository.search(
         embedding=str(embedding[0]), limit=body.top_k
@@ -94,11 +103,21 @@ async def ask_rag(
 
     context = "\n".join(d["content"] for d in documents)
 
-    prompt = f"Context:\n{context}\n\nQuestion: {body.question}"
+    history = generate_history(memory=memory, session_id=session_id)
+
+    prompt = (
+        f"Context:\n{context}\n\n"
+        f"Conversation history:\n{history}\n\n"
+        f"Question: {body.question}"
+    )
 
     response = await llm_client.generate(prompt=prompt, system=system_rag)
 
-    return AskResponse(answer=check_output(response=response))
+    insert_message(
+        memory=memory, session_id=session_id, user_text=body.question, response=response
+    )
+
+    return AskResponse(answer=check_output(response=response), session_id=session_id)
 
 
 @app.post("/ask/rag/stream")
@@ -163,6 +182,11 @@ async def ask_agent(
     input_guardrail = check_input(question=body.question)
     if input_guardrail:
         return AskResponse(answer=input_guardrail)
+
+    session_id = body.session_id or secrets.token_urlsafe(16)
+
+    if session_id not in memory:
+        memory[session_id] = []
 
     response = await run_agent(
         prompt=body.question,
